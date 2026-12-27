@@ -1,5 +1,7 @@
 import { useAuth, type User } from './store'
 
+const API_BASE = import.meta.env.VITE_API_URL || ""
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message)
@@ -13,7 +15,7 @@ function send(path: string, body?: unknown, method = body === undefined ? 'GET' 
   const token = useAuth.getState().token
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  return fetch(`/api/v1${path}`, {
+  return fetch(`${API_BASE}/api/v1${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -22,12 +24,15 @@ function send(path: string, body?: unknown, method = body === undefined ? 'GET' 
 }
 
 async function parse<T>(response: Response): Promise<T> {
-  const data = await response.json().catch(() => null)
+  if (response.status === 204) return undefined as T
+  let data: { detail?: unknown } | null = null
+  try {
+    data = await response.json()
+  } catch {
+    /* non-JSON proxy or error page */
+  }
   if (!response.ok) {
-    const detail = data?.detail
-    const message = Array.isArray(detail)
-      ? detail.map((d) => `${d.field}: ${d.message}`).join('; ')
-      : (detail ?? 'The server could not be reached')
+    const message = typeof data?.detail === 'string' ? data.detail : `Request failed (${response.status})`
     throw new ApiError(response.status, message)
   }
   return data as T
@@ -86,7 +91,7 @@ export async function uploadVideo<T>(
     // Cancelled while the session was being renewed: no later "abort" event will arrive.
     if (signal.aborted) return reject(new ApiError(0, 'Upload cancelled'))
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `/api/v1/videos/upload?${query}`)
+    xhr.open('POST', `${API_BASE}/api/v1/videos/upload?${query}`)
     xhr.setRequestHeader('Authorization', `Bearer ${useAuth.getState().token}`)
     xhr.setRequestHeader('Content-Type', 'application/octet-stream')
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
