@@ -1,0 +1,20 @@
+# Optional AI worker, CPU by default. Used only when named with -f:
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.ai.yml ...
+services:
+  ai-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ai
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      AI_DEVICE: ${AI_DEVICE:-auto}
+    depends_on:
+      redis: {condition: service_started}
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A app.ai.celery_app inspect ping -d "ai@$$HOSTNAME" --timeout 10']
+      interval: 60s
+      timeout: 25s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped

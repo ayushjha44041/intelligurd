@@ -1,0 +1,19 @@
+# AI worker image. It is separate from the API and file-worker image, which has no PyTorch.
+# The same image runs on a GPU (add docker-compose.ai-gpu.yml) or on the CPU.
+FROM python:3.13-slim-trixie
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# The lock file pins every package, including the CUDA 13.2 libraries, by version and hash.
+COPY requirements-ai.lock .
+# Several GB are downloaded, so allow for a slow connection.
+RUN pip install --no-cache-dir --require-hashes --timeout 300 --retries 10 -r requirements-ai.lock \
+    && python -c "import torch, torchvision; print(torch.__version__, torchvision.__version__, torch.version.cuda)"
+# Only the AI code: no API, database models or secrets in this image.
+COPY app/__init__.py app/media_format.py app/
+COPY app/ai app/ai
+# Model weights are baked in (official YOLOX release, checked by SHA-256).
+RUN python -m app.ai.weights
+RUN useradd --system appuser
+USER appuser
+# "solo" runs tasks in one process, which avoids CUDA problems in forked workers.
+CMD ["celery", "-A", "app.ai.celery_app", "worker", "--loglevel=info", "--pool=solo", "-Q", "ai", "-n", "ai@%h"]

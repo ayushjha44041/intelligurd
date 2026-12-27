@@ -1,0 +1,13 @@
+# Exact versions that the test suite was run with. The API image never installs PyTorch.
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic[email]==2.14.4
+pydantic-settings==2.16.4
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.11
+pyjwt==2.15.1
+argon2-cffi==25.1.0
+redis==8.2.1
+cryptography==51.0.1
+celery[redis]==5.7.0

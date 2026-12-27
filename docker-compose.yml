@@ -1,0 +1,71 @@
+x-backend: &backend
+  build: ./backend
+  volumes: [videos:/data]
+  environment:
+    DATABASE_URL: postgresql+psycopg://intelliguard:${POSTGRES_PASSWORD:?set in .env}@db:5432/intelliguard
+    SECRET_KEY: ${SECRET_KEY:?set in .env}
+    REDIS_URL: redis://redis:6379/0
+    STORAGE_DIR: /data
+    SOURCE_ENCRYPTION_KEY: ${SOURCE_ENCRYPTION_KEY:?set in .env}
+    MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-500}
+    ENVIRONMENT: ${ENVIRONMENT:-production}
+    FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+    COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-no-reply@intelliguard.local}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: intelliguard
+      POSTGRES_DB: intelliguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U intelliguard]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=1
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+    mem_limit: 2g
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  videos:

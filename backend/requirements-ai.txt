@@ -1,0 +1,5 @@
+# AI worker only (the API does not need these). The Linux wheels from PyPI bundle the
+# CUDA 13.2 runtime: no CUDA Toolkit, and no Linux NVIDIA driver inside WSL.
+torch==2.15.0
+torchvision==0.29.2
+celery[redis]==5.7.0

@@ -1,0 +1,11 @@
+# Add after docker-compose.ai.yml, only once Docker can see the GPU. Without a GPU the
+# container will not start, which is why this is a separate file.
+services:
+  ai-worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
