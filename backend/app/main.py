@@ -43,3 +43,8 @@ async def no_store(request: Request, call_next):
 def health(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "IntelliGuard AI API", "docs": "/docs"}
