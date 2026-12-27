@@ -10,4 +10,4 @@ COPY app app
 RUN useradd --system appuser && mkdir /data && chown appuser /data
 USER appuser
 # The API is reachable only through Nginx, which sets X-Forwarded-For itself.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
