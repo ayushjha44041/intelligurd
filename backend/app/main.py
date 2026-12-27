@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,16 @@ app = FastAPI(
     docs_url="/api/docs" if docs else None,
     redoc_url=None,
     openapi_url="/api/openapi.json" if docs else None,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://intelligurd-c96u.vercel.app",
+        "http://localhost:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 app.include_router(auth.router, prefix="/api/v1")
 for module in (users, sources, videos, analysis, audit):
